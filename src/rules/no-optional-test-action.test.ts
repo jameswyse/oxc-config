@@ -5,6 +5,7 @@ const error = { messageId: "optional" };
 
 ruleTester.run("no-optional-test-action", noOptionalTestAction, {
   valid: [
+    'import { test } from "vitest"; test("works", makeOptions(() => config.read?.()), () => {});',
     'import { test } from "vitest"; test("works", () => {}, timeout(() => config.readTimeout?.()));',
     'import { test } from "vitest"; test(makeName(() => label?.()), () => {});',
     'import { it } from "vitest"; it.each(cases.map((c) => c.build?.()))("builds %s", () => {});',

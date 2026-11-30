@@ -1057,12 +1057,15 @@ function callbackArgument(sourceCode: SourceCode, call: ESTree.CallExpression, a
     return call.arguments.length > 1 ? call.arguments.at(-1) : undefined;
   }
 
-  const options =
-    second !== undefined &&
-    second.type !== "SpreadElement" &&
-    boundValue(sourceCode, second).type === "ObjectExpression";
+  const takesOptions =
+    (second !== undefined &&
+      second.type !== "SpreadElement" &&
+      boundValue(sourceCode, second).type === "ObjectExpression") ||
+    (third !== undefined &&
+      third.type !== "SpreadElement" &&
+      isFunctionNode(boundValue(sourceCode, third)));
 
-  return options ? third : second;
+  return takesOptions ? third : second;
 }
 
 function wrappingRegistration(
