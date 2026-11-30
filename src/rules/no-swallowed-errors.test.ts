@@ -20,6 +20,12 @@ ruleTester.run("no-swallowed-errors", noSwallowedErrors, {
     'import { stat } from "node:fs/promises"; async function find(path: string) { const pending = stat(path); return pending.catch(() => null); }',
     'import { stat } from "node:fs/promises"; async function find(path: string) { const pending = stat(path) as Promise<unknown>; return pending.catch(() => null); }',
     'import fs from "node:fs"; async function list(path: string) { return fs.promises.readdir(path).catch(() => []); }',
+    'import { createRequire } from "node:module"; function installed(from: string) { try { return createRequire(from).resolve("msw/package.json"); } catch { return undefined; } }',
+    'import { createRequire } from "node:module"; const require = createRequire(import.meta.url); function installed() { try { return require.resolve("msw"); } catch { return null; } }',
+    'function installed() { try { return require.resolve("msw"); } catch { return null; } }',
+    'function installed() { try { return import.meta.resolve("msw"); } catch { return undefined; } }',
+    'function installed() { try { return require["resolve"]("msw"); } catch { return null; } }',
+    'function installed() { try { return require.resolve!("msw"); } catch { return null; } }',
     "void promise.catch(() => undefined);",
     "async function next() { await previous?.catch(() => undefined); }",
     "void operation.finally(cleanup).catch(() => undefined);",
@@ -43,6 +49,26 @@ ruleTester.run("no-swallowed-errors", noSwallowedErrors, {
   invalid: [
     {
       code: "function run() { try { return load(); } catch { return null; } }",
+      errors: [{ messageId: "swallowed" }],
+    },
+    {
+      code: "function run() { try { return router.resolve(path); } catch { return null; } }",
+      errors: [{ messageId: "swallowed" }],
+    },
+    {
+      code: 'function run() { const require = load; try { return require.resolve("msw"); } catch { return null; } }',
+      errors: [{ messageId: "swallowed" }],
+    },
+    {
+      code: 'function plugin() { try { return require(require.resolve("plugin")); } catch { return null; } }',
+      errors: [{ messageId: "swallowed" }],
+    },
+    {
+      code: 'async function plugin() { try { return await import(import.meta.resolve("plugin")); } catch { return null; } }',
+      errors: [{ messageId: "swallowed" }],
+    },
+    {
+      code: 'import { readFileSync } from "node:fs"; function plugin(path: string) { try { readFileSync(path); return require(path); } catch { return null; } }',
       errors: [{ messageId: "swallowed" }],
     },
     {

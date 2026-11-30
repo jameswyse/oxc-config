@@ -5,7 +5,9 @@ import {
   effectMember,
   isGlobal,
   isJsonParse,
+  isRequire,
   propertyName,
+  staticPropertyName,
   unwrapExpression,
   variableFor,
 } from "../shared/index.ts";
@@ -150,10 +152,27 @@ function isParser(sourceCode: SourceCode, node: ESTree.CallExpression | ESTree.N
   );
 }
 
+function isModuleResolution(sourceCode: SourceCode, node: ESTree.Expression) {
+  const callee = unwrapExpression(node);
+
+  if (callee.type !== "MemberExpression" || staticPropertyName(callee) !== "resolve") {
+    return false;
+  }
+
+  const object = unwrapExpression(callee.object);
+
+  return (
+    (object.type === "MetaProperty" && object.meta.name === "import") ||
+    isRequire(sourceCode, object)
+  );
+}
+
 function isProbe(sourceCode: SourceCode, node: ESTree.Node) {
   return (
     (node.type === "CallExpression" || node.type === "NewExpression") &&
-    (isParser(sourceCode, node) || isFileSystemCall(sourceCode, node.callee))
+    (isParser(sourceCode, node) ||
+      isFileSystemCall(sourceCode, node.callee) ||
+      isModuleResolution(sourceCode, node.callee))
   );
 }
 
@@ -161,11 +180,19 @@ function containsProbe(sourceCode: SourceCode, node: ESTree.Node) {
   return descendants(sourceCode, node).some((descendant) => isProbe(sourceCode, descendant));
 }
 
+function isModuleLoad(sourceCode: SourceCode, node: ESTree.Node) {
+  return (
+    node.type === "ImportExpression" ||
+    (node.type === "CallExpression" && isRequire(sourceCode, node.callee))
+  );
+}
+
 function onlyProbes(sourceCode: SourceCode, block: ESTree.BlockStatement) {
   const nodes = descendants(sourceCode, block);
 
   return (
     nodes.some((node) => isProbe(sourceCode, node)) &&
+    !nodes.some((node) => isModuleLoad(sourceCode, node)) &&
     nodes.every(
       (node) =>
         (node.type !== "AwaitExpression" && node.type !== "YieldExpression") ||
