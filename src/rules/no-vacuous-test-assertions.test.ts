@@ -3,6 +3,11 @@ import { noVacuousTestAssertions } from "./no-vacuous-test-assertions.ts";
 
 ruleTester.run("no-vacuous-test-assertions", noVacuousTestAssertions, {
   valid: [
+    'import { assert } from "ubqtest"; if (unexpected) assert(false, "unreachable");',
+    'import { assert } from "ubqtest"; assert(0);',
+    'import { assert } from "ubqtest"; assert.equal(total([10, 5]), 15);',
+    'import { assert } from "ubqtest"; assert(user.active);',
+    'import assert from "node:assert"; assert.equal(1, 1);',
     "expect(calculateTotal([10, 5])).toBe(15);",
     "expect(15).toBe(calculateTotal([10, 5]));",
     "expect(read()).toEqual(read());",
@@ -27,6 +32,24 @@ ruleTester.run("no-vacuous-test-assertions", noVacuousTestAssertions, {
     'import expect from "@playwright/test"; expect(1).toBe(1);',
   ],
   invalid: [
+    {
+      code: 'import { assert } from "ubqtest"; assert(/ready/);',
+      errors: [{ messageId: "literal" }],
+    },
+    { code: 'import { assert } from "ubqtest"; assert(-1);', errors: [{ messageId: "literal" }] },
+    {
+      code: 'import { assert } from "ubqtest"; assert.equal(1, 1);',
+      errors: [{ messageId: "vacuous" }],
+    },
+    {
+      code: 'import { assert } from "ubqtest"; assert.deepEqual(value, value, "same");',
+      errors: [{ messageId: "vacuous" }],
+    },
+    {
+      code: 'import * as ubq from "ubqtest"; ubq.assert.notEqual("a", "b");',
+      errors: [{ messageId: "vacuous" }],
+    },
+    { code: 'import { assert } from "ubqtest"; assert(true);', errors: [{ messageId: "literal" }] },
     { code: "expect(true).toBe(true);", errors: [{ messageId: "vacuous" }] },
     { code: "expect(1).toEqual(2);", errors: [{ messageId: "vacuous" }] },
     { code: "expect(-1).not.toStrictEqual(2);", errors: [{ messageId: "vacuous" }] },

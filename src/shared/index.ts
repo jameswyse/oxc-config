@@ -15,6 +15,12 @@ export type ImportedBinding = {
 export type TestContext = {
   readonly callback: FunctionNode;
   readonly api: ApiReference;
+  readonly registration: ESTree.CallExpression;
+};
+
+type Registration = {
+  readonly api: ApiReference;
+  readonly call: ESTree.CallExpression;
 };
 
 export type FunctionNode = ESTree.ArrowFunctionExpression | ESTree.Function;
@@ -23,9 +29,11 @@ type VisitorKeys = SourceCode["visitorKeys"];
 
 export const vitestModules: readonly string[] = ["vitest", "@effect/vitest", "vite-plus/test"];
 
+export const ubqModule = "ubqtest";
+
 const assertionModules = [...vitestModules, "@jest/globals", "@playwright/test", "playwright/test"];
 
-export const testModules = new Set([...assertionModules, "node:test"]);
+export const testModules = new Set([...assertionModules, "node:test", ubqModule]);
 
 export const expectModules = new Set([...assertionModules, "global"]);
 
@@ -45,6 +53,8 @@ export const testFunctions = new Set([
   "beforeAll",
   "afterAll",
 ]);
+
+const testHooks = new Set(["beforeEach", "afterEach", "beforeAll", "afterAll"]);
 
 const testModifiers = new Set([
   "only",
@@ -670,32 +680,6 @@ export function apiReference(sourceCode: SourceCode, node: ESTree.Node): ApiRefe
   return null;
 }
 
-export function testContext(sourceCode: SourceCode, node: ESTree.Node): TestContext | null {
-  for (let ancestor = node.parent; ancestor; ancestor = ancestor.parent) {
-    if (ancestor.type !== "ArrowFunctionExpression" && ancestor.type !== "FunctionExpression") {
-      continue;
-    }
-
-    const call = ancestor.parent;
-
-    if (call.type !== "CallExpression" || !call.arguments.includes(ancestor)) {
-      continue;
-    }
-
-    const api = apiReference(sourceCode, call.callee);
-
-    if (
-      api &&
-      testFunctions.has(api.name) &&
-      (testModules.has(api.module) || api.module === "global")
-    ) {
-      return { callback: ancestor, api };
-    }
-  }
-
-  return null;
-}
-
 export function projectPath(cwd: string, file: string): string {
   return relative(cwd, file).split(sep).join("/");
 }
@@ -915,8 +899,6 @@ export type TestRegistration = {
   readonly timeout: ESTree.Argument | undefined;
 };
 
-const testHooks = new Set(["beforeEach", "afterEach", "beforeAll", "afterAll"]);
-
 function isMemberNamed(member: ESTree.MemberExpression, names: ReadonlySet<string>) {
   const name = staticPropertyName(member);
 
@@ -1018,6 +1000,7 @@ export function testRegistration(
 ): TestRegistration | null {
   const name = registrationName(sourceCode, node.callee);
   const [, second, third] = node.arguments;
+  const takesTimeoutArgument = apiReference(sourceCode, node.callee)?.module !== ubqModule;
 
   if (name !== null && testHooks.has(name)) {
     return {
@@ -1029,11 +1012,110 @@ export function testRegistration(
   return name !== null && ["test", "it", "describe"].includes(name)
     ? {
         options: node.arguments,
-        timeout: isCallbackArgument(sourceCode, second)
-          ? timeoutArgument(sourceCode, third)
-          : undefined,
+        timeout:
+          takesTimeoutArgument && isCallbackArgument(sourceCode, second)
+            ? timeoutArgument(sourceCode, third)
+            : undefined,
       }
     : null;
+}
+
+function isArgumentOf(call: ESTree.Node, node: ESTree.Node): call is ESTree.CallExpression {
+  return call.type === "CallExpression" && call.arguments.some((argument) => argument === node);
+}
+
+function isUbqCleanup(api: ApiReference) {
+  return api.module === ubqModule && api.name === "cleanup";
+}
+
+function isHook(api: ApiReference) {
+  return testHooks.has(api.name) || isUbqCleanup(api);
+}
+
+function registeredApi(sourceCode: SourceCode, call: ESTree.CallExpression) {
+  const api = apiReference(sourceCode, call.callee);
+
+  if (
+    api &&
+    testFunctions.has(api.name) &&
+    (testModules.has(api.module) || api.module === "global")
+  ) {
+    return api;
+  }
+
+  return api !== null && isUbqCleanup(api) ? api : null;
+}
+
+function argumentValue(sourceCode: SourceCode, node: ESTree.Argument | undefined) {
+  return node === undefined || node.type === "SpreadElement" ? null : boundValue(sourceCode, node);
+}
+
+function callbackArgument(sourceCode: SourceCode, call: ESTree.CallExpression, api: ApiReference) {
+  const [first, second, third] = call.arguments;
+
+  if (isHook(api)) {
+    return second !== undefined && staticString(first) !== null ? second : first;
+  }
+
+  if (api.module === ubqModule) {
+    return call.arguments.length > 1 ? call.arguments.at(-1) : undefined;
+  }
+
+  const secondValue = argumentValue(sourceCode, second);
+  const thirdValue = argumentValue(sourceCode, third);
+
+  if (secondValue !== null && isFunctionNode(secondValue)) {
+    return second;
+  }
+
+  const takesCallbackThird =
+    secondValue?.type === "ObjectExpression" ||
+    (thirdValue !== null && (isFunctionNode(thirdValue) || thirdValue.type === "CallExpression"));
+
+  return takesCallbackThird ? third : second;
+}
+
+function wrappingRegistration(
+  sourceCode: SourceCode,
+  call: ESTree.CallExpression,
+): Registration | null {
+  const wrapped = outermostExpression(call);
+  const outer = wrapped.parent;
+
+  if (outer?.type !== "CallExpression") {
+    return null;
+  }
+
+  const api = registeredApi(sourceCode, outer);
+
+  if (api === null) {
+    return outer.arguments.at(-1) === wrapped ? wrappingRegistration(sourceCode, outer) : null;
+  }
+
+  return callbackArgument(sourceCode, outer, api) === wrapped ? { api, call: outer } : null;
+}
+
+export function testContext(sourceCode: SourceCode, node: ESTree.Node): TestContext | null {
+  for (let ancestor = node.parent; ancestor; ancestor = ancestor.parent) {
+    if (ancestor.type !== "ArrowFunctionExpression" && ancestor.type !== "FunctionExpression") {
+      continue;
+    }
+
+    const call = ancestor.parent;
+
+    if (!isArgumentOf(call, ancestor)) {
+      continue;
+    }
+
+    const api = registeredApi(sourceCode, call);
+    const registration = api === null ? wrappingRegistration(sourceCode, call) : { api, call };
+
+    if (registration !== null) {
+      return { callback: ancestor, api: registration.api, registration: registration.call };
+    }
+  }
+
+  return null;
 }
 
 export function isTestRunner(

@@ -12,6 +12,7 @@ import {
   isImportedTestDescribeConfigure,
   vitestModules,
 } from "../shared/index.ts";
+import { resolveProperty } from "../shared/object-properties.ts";
 import {
   configExportVisitors,
   configFileRunner,
@@ -28,16 +29,27 @@ function isEndToEndConfig(filename: string) {
   return basename(filename).split(".").includes("e2e");
 }
 
-function hasOverrideKey(node: ESTree.Argument | undefined, keys: ReadonlySet<string>) {
-  const options = node === undefined ? undefined : unwrapExpression(node);
+function hasOverrideKey(
+  sourceCode: SourceCode,
+  node: ESTree.Argument | undefined,
+  keys: ReadonlySet<string>,
+) {
+  if (node === undefined || node.type === "SpreadElement") {
+    return false;
+  }
 
-  return (
-    options?.type === "ObjectExpression" &&
+  const options = unwrapExpression(node);
+
+  const writesKey =
+    options.type === "ObjectExpression" &&
     options.properties.some((property) => {
       const name = property.type === "Property" ? staticPropertyName(property) : null;
 
       return name !== null && keys.has(name);
-    })
+    });
+
+  return (
+    writesKey || [...keys].some((key) => resolveProperty(sourceCode, node, key).kind === "known")
   );
 }
 
@@ -47,7 +59,7 @@ function registrationOverride(sourceCode: SourceCode, node: ESTree.CallExpressio
   return (
     registration !== null &&
     (registration.timeout !== undefined ||
-      registration.options.some((argument) => hasOverrideKey(argument, optionKeys)))
+      registration.options.some((argument) => hasOverrideKey(sourceCode, argument, optionKeys)))
   );
 }
 
@@ -63,7 +75,7 @@ function runnerOverride(sourceCode: SourceCode, node: ESTree.CallExpression) {
   if (method === "setConfig") {
     return (
       isTestRunner(sourceCode, callee.object, "vi", vitestModules) &&
-      hasOverrideKey(node.arguments[0], configKeys)
+      hasOverrideKey(sourceCode, node.arguments[0], configKeys)
     );
   }
 
@@ -80,7 +92,7 @@ function runnerOverride(sourceCode: SourceCode, node: ESTree.CallExpression) {
 
   return (
     isImportedTestDescribeConfigure(sourceCode, callee) &&
-    hasOverrideKey(node.arguments[0], optionKeys)
+    hasOverrideKey(sourceCode, node.arguments[0], optionKeys)
   );
 }
 

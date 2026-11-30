@@ -5,6 +5,8 @@ import { noModuleMocking } from "./no-module-mocking.ts";
 const error = { messageId: "moduleMock" };
 ruleTester.run("no-module-mocking", noModuleMocking, {
   valid: [
+    'import { mockImport } from "ubqtest"; await mockImport(() => import("./config.ts"), [[() => import("./env.ts"), {}]]);',
+    'import { mockImport } from "./helpers"; await mockImport(() => import("./cart.ts"), [[() => import("./payment.ts"), { charge }]]);',
     'import { mock } from "node:test"; mock.fn(save);',
     'registry.mock.module("./database");',
     'import { test } from "node:test"; test("loads", () => { registry.mock.module("./database"); });',
@@ -24,6 +26,14 @@ ruleTester.run("no-module-mocking", noModuleMocking, {
     "import { vi } from 'vitest'; const options = { spy: true }; vi.mock('./user-store', options);",
   ],
   invalid: [
+    {
+      code: 'import { mockImport } from "ubqtest"; await mockImport(() => import("./cart.ts"), [[() => import("./payment.ts"), { charge }]]);',
+      errors: [error],
+    },
+    {
+      code: 'import * as ubq from "ubqtest"; await ubq.mockImport(() => import("./cart.ts"), [[() => import("./config.ts"), {}], [() => import("./payment.ts"), payment]]);',
+      errors: [error],
+    },
     {
       code: 'import { vi } from "vitest"; function setup(mockDatabase = () => vi.mock("./database")) { const vi = { mock() {} }; return mockDatabase; }',
       errors: [{ messageId: "moduleMock" }],

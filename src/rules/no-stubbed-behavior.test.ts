@@ -7,6 +7,12 @@ const playwright = 'import { test, expect } from "@playwright/test";';
 
 ruleTester.run("no-stubbed-behavior", noStubbedBehavior, {
   valid: [
+    'import { spy } from "ubqtest"; const onSave = spy();',
+    'import { spy } from "ubqtest"; const onSave = spy(() => {});',
+    'import { spyOn } from "ubqtest"; const save = spyOn(store, "save");',
+    'import { env } from "ubqtest"; env({ MODE: "test" });',
+    'import { spy } from "./helpers"; const load = spy(() => user);',
+    'import { mockImport, spy } from "ubqtest"; await mockImport(() => import("./cart.ts"), [[() => import("./payment.ts"), { charge: spy(async () => receipt) }]]);',
     'import { vi } from "vitest"; vi.spyOn(api, "load");',
     'import { vi } from "vitest"; const spy = vi.spyOn(console, "error"); expect(spy).toHaveBeenCalled();',
     'import { vi } from "vitest"; const onSave = vi.fn();',
@@ -118,6 +124,24 @@ ruleTester.run("no-stubbed-behavior", noStubbedBehavior, {
     "delete window.App.prototype.render.cache;",
   ],
   invalid: [
+    { code: 'import { spy } from "ubqtest"; const load = spy(async () => user);', errors: double },
+    {
+      code: 'import * as ubq from "ubqtest"; const read = ubq.spy.results("a", "b");',
+      errors: double,
+    },
+    {
+      code: 'import { spyOn } from "ubqtest"; spyOn(payment, "charge", async () => { throw new Error("refused"); });',
+      errors: double,
+    },
+    {
+      code: 'import { stub } from "ubqtest"; stub(globalThis, "navigator", { userAgent: "test" });',
+      errors: double,
+    },
+    { code: 'import { spy } from "ubqtest"; window.matchMedia = spy();', errors: double },
+    {
+      code: 'import { spy } from "ubqtest"; window.fetch = spy(async () => response);',
+      errors: double,
+    },
     {
       code: 'import { vi } from "vitest"; vi.spyOn(api, "load").mockResolvedValue(user);',
       errors: double,

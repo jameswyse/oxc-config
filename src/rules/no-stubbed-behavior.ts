@@ -17,6 +17,7 @@ import {
   variableFor,
 } from "../shared/index.ts";
 import { isNullishValue, resolveProperty, valueBranches } from "../shared/object-properties.ts";
+import { isUbqSpy, isUbqSpyResults, ubqFunction } from "../shared/ubqtest.ts";
 import {
   isModuleMockCall,
   isNodeTestMock,
@@ -152,7 +153,10 @@ function isNoOpFunction(node: ESTree.Node) {
 }
 
 function isMockFunction(sourceCode: SourceCode, node: ESTree.Node): node is ESTree.CallExpression {
-  return node.type === "CallExpression" && mockApiCall(sourceCode, node)?.method === "fn";
+  return (
+    node.type === "CallExpression" &&
+    (mockApiCall(sourceCode, node)?.method === "fn" || isUbqSpy(sourceCode, node))
+  );
 }
 
 function hasImplementation(sourceCode: SourceCode, call: ESTree.CallExpression) {
@@ -161,13 +165,25 @@ function hasImplementation(sourceCode: SourceCode, call: ESTree.CallExpression) 
   );
 }
 
-function isImplementedMock(sourceCode: SourceCode, node: ESTree.Node) {
-  const value = unwrapExpression(node);
+function replacesWithUbq(sourceCode: SourceCode, call: ESTree.CallExpression) {
+  const name = ubqFunction(sourceCode, call.callee);
 
-  return isMockFunction(sourceCode, value) && hasImplementation(sourceCode, value);
+  if (name === "spy") {
+    return hasImplementation(sourceCode, call);
+  }
+
+  if (name === "spyOn") {
+    return isImplementationArgument(sourceCode, call.arguments[2]);
+  }
+
+  return name === "stub" || isUbqSpyResults(sourceCode, call);
 }
 
 function replacesWithMockApi(sourceCode: SourceCode, call: ESTree.CallExpression) {
+  if (replacesWithUbq(sourceCode, call)) {
+    return true;
+  }
+
   const api = mockApiCall(sourceCode, call);
 
   if (api === null) {
@@ -186,6 +202,12 @@ function replacesWithMockApi(sourceCode: SourceCode, call: ESTree.CallExpression
   }
 
   return replacementMethods[api.framework].has(api.method) && !isSpyOnlyCall(sourceCode, call, api);
+}
+
+function isImplementedMock(sourceCode: SourceCode, node: ESTree.Node) {
+  const value = unwrapExpression(node);
+
+  return isMockFunction(sourceCode, value) && replacesWithMockApi(sourceCode, value);
 }
 
 function isInlineFunctionValue(sourceCode: SourceCode, node: ESTree.Node) {
