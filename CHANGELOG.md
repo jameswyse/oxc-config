@@ -1,5 +1,12 @@
 # @jameswyse/oxc-config
 
+## 4.0.1
+
+### Patch Changes
+
+- 92f93d6: Update `@eslint-community/regexpp` to 4.12.4.
+- 0e93711: `wyse/no-swallowed-errors` treats module resolution through `require.resolve`, `createRequire(...).resolve` or `import.meta.resolve` as a filesystem probe, so a `try` block that checks whether a package is installed and falls back when it isn't passes. A `try` block that also loads a module with `require` or `import()` is still reported, including one that contains a filesystem probe, because the catch would hide errors the module throws while it runs.
+
 ## 4.0.0
 
 ### Major Changes
