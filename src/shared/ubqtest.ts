@@ -114,7 +114,7 @@ function spyValue(sourceCode: SourceCode, node: ESTree.Node, seen: Set<ESTree.No
     writes.every((reference) => {
       const written = writtenValue(reference);
 
-      return written !== null && spyValue(sourceCode, written, seen);
+      return written !== null && spyValue(sourceCode, written, new Set(seen));
     })
   );
 }

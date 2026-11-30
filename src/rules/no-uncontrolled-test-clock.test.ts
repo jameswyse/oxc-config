@@ -6,6 +6,7 @@ const performanceError = { messageId: "performance" };
 
 ruleTester.run("no-uncontrolled-test-clock", noUncontrolledTestClock, {
   valid: [
+    'import { fakeClock as setSystemTime, test } from "ubqtest"; setSystemTime(); test("fast", () => { assert.lessThan(performance.now(), 500); });',
     'import { expect, test, vi } from "vitest"; test("frozen", withSetup(() => vi.useFakeTimers(), () => expect(Date.now()).toBe(0)));',
     'import { browser } from "ubqtest/browser"; import { test } from "ubqtest"; test("signs up", async () => { const page = await browser(); await page.fill("#email", `user-${Date.now()}@example.com`); });',
     'import { fakeClock, test } from "ubqtest"; test("expires", () => { fakeClock({ now: 0 }); assert.equal(expiry(Date.now()), false); });',
@@ -50,6 +51,10 @@ ruleTester.run("no-uncontrolled-test-clock", noUncontrolledTestClock, {
     'import { jest, test } from "@jest/globals"; jest.useFakeTimers({ legacyFakeTimers: legacy }); test("now", () => { expect(Date.now()).toBe(0); });',
   ],
   invalid: [
+    {
+      code: 'import { afterEach, fakeClock, test } from "ubqtest"; afterEach(() => { fakeClock(); }); test("reads", () => { assert(Date.now() > 0); });',
+      errors: [error],
+    },
     {
       code: 'import { cleanup, fakeClock, test } from "ubqtest"; test("loads", () => { cleanup(() => { using clock = fakeClock(); }); assert(Date.now() > 0); });',
       errors: [error],

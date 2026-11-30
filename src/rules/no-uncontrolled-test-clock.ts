@@ -23,7 +23,7 @@ const timerLists = ["apis", "toFake", "doNotFake", "toNotFake"];
 
 const timerExclusionLists = new Set(["doNotFake", "toNotFake"]);
 
-const ownsClock = new Set(["test", "it", "cleanup"]);
+const ownsClock = new Set(["test", "it", "cleanup", "afterEach", "afterAll"]);
 
 const perfHooksModules = new Set(["node:perf_hooks", "perf_hooks"]);
 
@@ -111,6 +111,10 @@ function controlledClocks(sourceCode: SourceCode, call: ESTree.CallExpression): 
   const callee = unwrapExpression(call.callee);
   const name = isLocalFunction(sourceCode, callee) ? null : nameOf(callee);
 
+  if (ubqFunction(sourceCode, callee) === "fakeClock") {
+    return ["Date", "performance", "perf_hooks"];
+  }
+
   if (name === "setSystemTime") {
     return ["Date"];
   }
@@ -123,10 +127,6 @@ function controlledClocks(sourceCode: SourceCode, call: ESTree.CallExpression): 
     return isJest && usesLegacyTimers(sourceCode, call.arguments[0])
       ? []
       : fakedClocks(sourceCode, call.arguments[0], ["performance"]);
-  }
-
-  if (ubqFunction(sourceCode, callee) === "fakeClock") {
-    return ["Date", "performance", "perf_hooks"];
   }
 
   if (isSinonInstall(sourceCode, callee)) {

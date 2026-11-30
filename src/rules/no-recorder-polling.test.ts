@@ -74,6 +74,10 @@ ruleTester.run("no-recorder-polling", noRecorderPolling, {
   ],
   invalid: [
     {
+      code: `import { afterEach, assert, spy } from "ubqtest";\nconst fallback = spy();\nlet send = fallback;\nafterEach(() => {\n  send = fallback;\n});\nawait assert.eventually(() => send.calls.length, 1);`,
+      errors: poll,
+    },
+    {
       code: `import { assert, spy } from "ubqtest";\nconst send = spy();\nconst alias = send;\nawait assert.eventually(() => alias.calls.length, 1);`,
       errors: poll,
     },
