@@ -5,6 +5,7 @@ const error = { messageId: "optional" };
 
 ruleTester.run("no-optional-test-action", noOptionalTestAction, {
   valid: [
+    'import { test } from "vitest"; test("works", makeOptions(() => { config?.read(); }), wrap(() => {}));',
     'import { test } from "vitest"; test("works", makeOptions(() => config.read?.()), () => {});',
     'import { test } from "vitest"; test("works", () => {}, timeout(() => config.readTimeout?.()));',
     'import { test } from "vitest"; test(makeName(() => label?.()), () => {});',
@@ -17,6 +18,10 @@ ruleTester.run("no-optional-test-action", noOptionalTestAction, {
     'import { test } from "vitest"; test("waits", async () => { await expect(page.getByRole("dialog")).toBeVisible(); });',
   ],
   invalid: [
+    {
+      code: 'import { test } from "vitest"; test("works", makeOptions(), wrap(() => { button?.click(); }));',
+      errors: [error],
+    },
     {
       code: 'import { test } from "vitest"; test("works", wrap(() => { button?.click(); }), 5000);',
       errors: [error],

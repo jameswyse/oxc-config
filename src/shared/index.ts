@@ -1046,26 +1046,33 @@ function registeredApi(sourceCode: SourceCode, call: ESTree.CallExpression) {
   return api !== null && isUbqCleanup(api) ? api : null;
 }
 
+function argumentValue(sourceCode: SourceCode, node: ESTree.Argument | undefined) {
+  return node === undefined || node.type === "SpreadElement" ? null : boundValue(sourceCode, node);
+}
+
 function callbackArgument(sourceCode: SourceCode, call: ESTree.CallExpression, api: ApiReference) {
-  const [, second, third] = call.arguments;
+  const [first, second, third] = call.arguments;
 
   if (isHook(api)) {
-    return call.arguments[0];
+    return second !== undefined && staticString(first) !== null ? second : first;
   }
 
   if (api.module === ubqModule) {
     return call.arguments.length > 1 ? call.arguments.at(-1) : undefined;
   }
 
-  const takesOptions =
-    (second !== undefined &&
-      second.type !== "SpreadElement" &&
-      boundValue(sourceCode, second).type === "ObjectExpression") ||
-    (third !== undefined &&
-      third.type !== "SpreadElement" &&
-      isFunctionNode(boundValue(sourceCode, third)));
+  const secondValue = argumentValue(sourceCode, second);
+  const thirdValue = argumentValue(sourceCode, third);
 
-  return takesOptions ? third : second;
+  if (secondValue !== null && isFunctionNode(secondValue)) {
+    return second;
+  }
+
+  const takesCallbackThird =
+    secondValue?.type === "ObjectExpression" ||
+    (thirdValue !== null && (isFunctionNode(thirdValue) || thirdValue.type === "CallExpression"));
+
+  return takesCallbackThird ? third : second;
 }
 
 function wrappingRegistration(

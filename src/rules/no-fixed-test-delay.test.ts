@@ -87,6 +87,10 @@ ruleTester.run("no-fixed-test-delay", noFixedTestDelay, {
   ],
   invalid: [
     {
+      code: 'import { test } from "@playwright/test"; test.beforeEach("setup", wrap(async () => { await new Promise((resolve) => setTimeout(resolve, 100)); }));',
+      errors: [{ messageId: "delay" }],
+    },
+    {
       code: 'import { Duration, Effect } from "effect"; import { test } from "ubqtest"; import { opts } from "./options"; test("stops", opts, liveEffect(() => Effect.gen(function* () { yield* Effect.sleep(Duration.millis(1500)); })));',
       errors: [{ messageId: "delay" }],
     },
