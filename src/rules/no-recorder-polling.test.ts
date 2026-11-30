@@ -16,6 +16,12 @@ const poll = [{ messageId: "poll" }];
 
 ruleTester.run("no-recorder-polling", noRecorderPolling, {
   valid: [
+    `import { assert, spy } from "ubqtest";\nconst ports = { send: ports.send };\nawait assert.eventually(() => ports.send.calls.length, 1);`,
+    `import { assert } from "ubqtest";\nimport { conference } from "./conference";\nawait assert.eventually(() => conference.calls.length, 1);`,
+    `import { assert, spyOn } from "ubqtest";\nconst getRef = spyOn(store, "getRef");\nawait assert.eventually(() => getRef.calls[0]?.result?.current, element);`,
+    `import { assert, spy } from "ubqtest";\nawait assert.eventually(() => screen.getAllByRole("row").length, 3);`,
+    `import { assert, spy } from "ubqtest";\nconst calls = [];\nawait assert.eventually(() => calls.length, 2);`,
+    `import { assert } from "./assertions";\nimport { spy } from "ubqtest";\nconst send = spy();\nawait assert.eventually(() => send.calls.length, 1);`,
     `${playwright}await expect.poll(() => page.locator("li").count()).toBe(3);`,
     `${playwright}await expect.poll(async () => (await fetch(url)).status).toBe(200);`,
     `${vitest}await expect.poll(() => screen.getAllByRole("row").length).toBe(3);`,
@@ -67,6 +73,38 @@ ruleTester.run("no-recorder-polling", noRecorderPolling, {
     `${vitest}await expect.poll(() => spy.mock.calls[0] !== void expected).toBe(true);`,
   ],
   invalid: [
+    {
+      code: `import { assert, spy } from "ubqtest";\nconst send = spy();\nconst alias = send;\nawait assert.eventually(() => alias.calls.length, 1);`,
+      errors: poll,
+    },
+    {
+      code: `import { assert, spy } from "ubqtest";\nconst deps = { logger: { write: spy() } };\nawait assert.eventually(() => deps.logger.write.calls.length, 1);`,
+      errors: poll,
+    },
+    {
+      code: `import { assert, spyOn } from "ubqtest";\nlet log;\nbeforeEach(() => {\n  log = spyOn(console, "log");\n});\nawait assert.eventually(() => log.calls.length, 1);`,
+      errors: poll,
+    },
+    {
+      code: `import { assert, spy } from "ubqtest";\nconst payment = { charge: spy() };\nawait assert.eventually(() => payment.charge.calls.length, 1);`,
+      errors: poll,
+    },
+    {
+      code: `import { assert, spy } from "ubqtest";\nconst send = spy();\nnotify(send);\nawait assert.eventually(() => send.calls.length, 1);`,
+      errors: poll,
+    },
+    {
+      code: `import { assert, spyOn } from "ubqtest";\nconst log = spyOn(console, "log");\nawait assert.eventually(() => log.calls[0]?.args, ["ready"]);`,
+      errors: poll,
+    },
+    {
+      code: `import { assert, spy } from "ubqtest";\n${requests}await assert.eventually(() => requests.length >= 2, true);`,
+      errors: poll,
+    },
+    {
+      code: `import * as ubq from "ubqtest";\n${seen}await ubq.assert.eventually(() => seen, new Set(["ready"]));`,
+      errors: poll,
+    },
     { code: `${vitest}await expect.poll(() => spy.mock.calls.length).toBe(1);`, errors: poll },
     { code: `${vitest}${requests}await expect.poll(() => requests.length).toBe(2);`, errors: poll },
     { code: `${vitest}${seen}await expect.poll(() => seen.size).toBe(1);`, errors: poll },

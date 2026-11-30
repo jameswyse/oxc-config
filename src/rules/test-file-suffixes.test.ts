@@ -195,6 +195,8 @@ ruleTester.run("test-file-suffixes", testFileSuffixes, {
       'import { it } from "@effect/vitest";',
       'import { jest } from "@jest/globals";',
       'import { mock } from "node:test";',
+      'import { spy } from "ubqtest";',
+      'import { browser } from "ubqtest/browser";',
       'import { expect } from "@playwright/test";',
       'import { render } from "@testing-library/react";',
       'import userEvent from "@testing-library/user-event";',

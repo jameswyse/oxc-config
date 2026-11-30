@@ -12,10 +12,11 @@ import {
   variableFor,
   vitestModules,
 } from "../shared/index.ts";
+import { isUbqSpyValue, ubqFunction } from "../shared/ubqtest.ts";
 
 import type { ESTree, Reference, SourceCode } from "@oxlint/plugins";
 
-type PollKind = "expect.poll" | "waitFor";
+type PollKind = "expect.poll" | "waitFor" | "assert.eventually";
 
 const spyMatcher =
   /^(?:toHaveBeen(?:Last|Nth)?Called|toBeCalled|lastCalledWith|nthCalledWith|toReturn|toHave(?:Last|Nth)?(?:Returned|Resolved))/u;
@@ -43,6 +44,14 @@ function pollKind(sourceCode: SourceCode, callee: ESTree.Node) {
     isExpect(sourceCode, value.object)
   ) {
     return "expect.poll";
+  }
+
+  if (
+    value.type === "MemberExpression" &&
+    method === "eventually" &&
+    ubqFunction(sourceCode, value.object) === "assert"
+  ) {
+    return "assert.eventually";
   }
 
   if (
@@ -158,8 +167,28 @@ function isRecorderCollection(sourceCode: SourceCode, node: ESTree.Node) {
   );
 }
 
-function isSpyRecord(node: ESTree.Node) {
-  return readablePath(node)?.includes("mock") ?? false;
+function readsUbqSpyCalls(sourceCode: SourceCode, node: ESTree.Node): boolean {
+  const unwrapped = unwrapExpression(node);
+  const value = unwrapped.type === "ChainExpression" ? unwrapped.expression : unwrapped;
+
+  if (value.type !== "MemberExpression") {
+    return false;
+  }
+
+  return (
+    (staticPropertyName(value) === "calls" && isUbqSpyValue(sourceCode, value.object)) ||
+    readsUbqSpyCalls(sourceCode, value.object)
+  );
+}
+
+function isSpyRecord(sourceCode: SourceCode, node: ESTree.Node) {
+  const path = readablePath(node);
+
+  return path !== null && (path.includes("mock") || readsUbqSpyCalls(sourceCode, node));
+}
+
+function isRecorderValue(sourceCode: SourceCode, node: ESTree.Node) {
+  return isSpyRecord(sourceCode, node) || isRecorderCollection(sourceCode, node);
 }
 
 function readsRecorderSize(sourceCode: SourceCode, node: ESTree.Node) {
@@ -167,7 +196,7 @@ function readsRecorderSize(sourceCode: SourceCode, node: ESTree.Node) {
   const value = unwrapped.type === "ChainExpression" ? unwrapped.expression : unwrapped;
 
   return (
-    isSpyRecord(value) ||
+    isSpyRecord(sourceCode, value) ||
     (value.type === "MemberExpression" &&
       ["length", "size"].includes(staticPropertyName(value) ?? "") &&
       isRecorderCollection(sourceCode, value.object))
@@ -250,7 +279,7 @@ function readsRecorderState(sourceCode: SourceCode, node: ESTree.Node) {
 
 function matcherAssertsRecorder(sourceCode: SourceCode, matcher: string, subject: ESTree.Node) {
   if (matcher === "toHaveLength") {
-    return isSpyRecord(subject) || isRecorderCollection(sourceCode, subject);
+    return isRecorderValue(sourceCode, subject);
   }
 
   return spyMatcher.test(matcher) && readablePath(subject) !== null;
@@ -323,6 +352,30 @@ function chainedMatcher(poll: ESTree.CallExpression) {
     : null;
 }
 
+function polledRecorder(
+  sourceCode: SourceCode,
+  kind: PollKind,
+  matcher: string | null,
+  expression: ESTree.Node,
+) {
+  switch (kind) {
+    case "waitFor":
+      return assertsRecorder(sourceCode, expression);
+
+    case "expect.poll":
+      return matcher !== null && matcherAssertsRecorder(sourceCode, matcher, expression);
+
+    case "assert.eventually":
+      return isRecorderValue(sourceCode, expression);
+
+    default: {
+      const _exhaustive: never = kind;
+
+      return _exhaustive;
+    }
+  }
+}
+
 function readsRecorder(sourceCode: SourceCode, kind: PollKind, poll: ESTree.CallExpression) {
   const polled = polledExpressions(poll.arguments[0]);
   const matcher = kind === "expect.poll" ? chainedMatcher(poll) : null;
@@ -332,9 +385,7 @@ function readsRecorder(sourceCode: SourceCode, kind: PollKind, poll: ESTree.Call
     polled.every(
       (expression) =>
         readsRecorderState(sourceCode, expression) ||
-        (kind === "waitFor"
-          ? assertsRecorder(sourceCode, expression)
-          : matcher !== null && matcherAssertsRecorder(sourceCode, matcher, expression)),
+        polledRecorder(sourceCode, kind, matcher, expression),
     )
   );
 }

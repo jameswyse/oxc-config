@@ -11,6 +11,7 @@ import {
   vitestModules,
 } from "../../../shared/index.ts";
 import { resolveProperty } from "../../../shared/object-properties.ts";
+import { ubqFunction } from "../../../shared/ubqtest.ts";
 
 // Adapted from dmmulroy/anti-slop
 import type { ESTree, SourceCode } from "@oxlint/plugins";
@@ -203,8 +204,31 @@ export function isNodeTestMock(sourceCode: SourceCode, expression: ESTree.Expres
   );
 }
 
+function isEmptyObject(node: ESTree.Node | null | undefined) {
+  const value = node ? unwrapExpression(node) : null;
+
+  return value?.type === "ObjectExpression" && value.properties.length === 0;
+}
+
+function replacesNoExport(mocks: ESTree.Argument | undefined) {
+  const list = mocks === undefined ? null : unwrapExpression(mocks);
+
+  return (
+    list?.type === "ArrayExpression" &&
+    list.elements.every((entry) => {
+      const pair = entry === null ? null : unwrapExpression(entry);
+
+      return pair?.type === "ArrayExpression" && isEmptyObject(pair.elements[1]);
+    })
+  );
+}
+
 export function isModuleMockCall(sourceCode: SourceCode, call: ESTree.CallExpression): boolean {
   const callee = call.callee;
+
+  if (ubqFunction(sourceCode, callee) === "mockImport") {
+    return !replacesNoExport(call.arguments[1]);
+  }
 
   if (
     callee.type === "MemberExpression" &&

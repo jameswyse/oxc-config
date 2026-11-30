@@ -10,6 +10,24 @@ function test(code: string) {
 ruleTester.run("no-derived-test-expectation", noDerivedTestExpectation, {
   valid: [
     test(
+      'import { assert, test } from "ubqtest"; import { label } from "./label.ts"; test("labels", async () => { const read = () => label(input); await assert.eventually(read, label(input)); });',
+    ),
+    test(
+      'import { assert, test } from "ubqtest"; import { label } from "./label.ts"; test("labels", async () => { await assert.eventually(() => label(input), label(input)); });',
+    ),
+    test(
+      'import { assert, test } from "ubqtest"; import { describeActivity } from "./activity.ts"; test("describes", () => { assert.equal(describeActivity(input), "Registration failed"); });',
+    ),
+    test(
+      'import { assert, test } from "ubqtest"; import { directory } from "./directory.ts"; test("separates", () => { assert.notEqual(result, directory("prod")); });',
+    ),
+    test(
+      'import { assert, test } from "ubqtest"; import { move } from "./layout.ts"; test("ignores missing groups", () => { assert.deepEqual(move(move(layout, a), b), move(layout, a)); });',
+    ),
+    test(
+      'import { assert, test } from "ubqtest"; import { label } from "./label.ts"; test("describes", () => { assert.equal(value, 1, `case ${label(input)}`); });',
+    ),
+    test(
       'import { expect, test } from "vitest"; import { describeActivity } from "./activity.ts"; test("describes", () => { expect(describeActivity(input)).toBe("Registration failed"); });',
     ),
     test(
@@ -47,6 +65,24 @@ ruleTester.run("no-derived-test-expectation", noDerivedTestExpectation, {
     ),
   ],
   invalid: [
+    {
+      ...test(
+        'import { assert, test } from "ubqtest"; import { label } from "./label.ts"; test("titles", async () => { await assert.eventually(() => page.title(), label(input)); });',
+      ),
+      errors: [error],
+    },
+    {
+      ...test(
+        'import { assert, test } from "ubqtest"; import { describeActivity } from "./activity.ts"; import { meaning } from "./registration.ts"; test("describes", () => { assert.equal(describeActivity(input), meaning(code)); });',
+      ),
+      errors: [error],
+    },
+    {
+      ...test(
+        'import { assert, test } from "ubqtest"; import { meaning } from "./registration.ts"; test("describes", () => { const expected = meaning(code); assert.deepEqual(result, expected); });',
+      ),
+      errors: [error],
+    },
     {
       ...test(
         'import { expect, test } from "vitest"; import { describeActivity } from "./activity.ts"; import { registrationErrorMeaning } from "./registration.ts"; test("describes", () => { expect(describeActivity(input).description).toBe(registrationErrorMeaning(code)); });',

@@ -8,7 +8,7 @@ export const noModuleMocking = defineRule({
     type: "problem",
     docs: {
       description:
-        "Disallow Vitest and Jest module mocking; tests must replace dependencies through real interfaces.",
+        "Disallow module mocking; tests must replace dependencies through real interfaces.",
     },
     messages: {
       moduleMock:

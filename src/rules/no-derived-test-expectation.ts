@@ -5,12 +5,21 @@ import { defineRule } from "@oxlint/plugins";
 import {
   apiReference,
   childNodes,
+  isFunctionNode,
+  ownReturns,
   projectPath,
   propertyName,
+  unwrapExpression,
   variableFor,
 } from "../shared/index.ts";
+import { ubqAssertion } from "../shared/ubqtest.ts";
 
 import type { ESTree, SourceCode } from "@oxlint/plugins";
+
+type Comparison = {
+  readonly subjects: readonly ESTree.Node[];
+  readonly expected: readonly ESTree.Argument[];
+};
 
 const comparisonMatchers = new Set([
   "toBe",
@@ -22,6 +31,16 @@ const comparisonMatchers = new Set([
   "toMatch",
   "toHaveProperty",
   "toBeCloseTo",
+]);
+
+const ubqComparisonMethods = new Set([
+  "equal",
+  "deepEqual",
+  "match",
+  "matchOnly",
+  "contains",
+  "close",
+  "eventually",
 ]);
 
 const testSupport =
@@ -74,14 +93,60 @@ function constantValue(sourceCode: SourceCode, node: ESTree.Node) {
     : null;
 }
 
-function isExpectedArgument(node: ESTree.Node) {
+function ubqComparisonCall(sourceCode: SourceCode, call: ESTree.CallExpression) {
+  const assertion = ubqAssertion(sourceCode, call);
+
+  if (
+    assertion === null ||
+    assertion.method === null ||
+    !ubqComparisonMethods.has(assertion.method)
+  ) {
+    return null;
+  }
+
+  const [actual, expected] = assertion.arguments;
+
+  return actual === undefined || expected === undefined
+    ? null
+    : { method: assertion.method, actual, expected };
+}
+
+function polledReturns(sourceCode: SourceCode, node: ESTree.Node) {
+  const value = unwrapExpression(node);
+  const definition = variableFor(sourceCode, value)?.defs[0];
+  const bound = constantValue(sourceCode, value)?.value;
+
+  const polled =
+    definition?.type === "FunctionName" ? definition.node : unwrapExpression(bound ?? value);
+
+  return isFunctionNode(polled) ? ownReturns(polled, sourceCode.visitorKeys) : null;
+}
+
+function ubqComparison(sourceCode: SourceCode, call: ESTree.CallExpression): Comparison | null {
+  const comparison = ubqComparisonCall(sourceCode, call);
+
+  if (comparison === null) {
+    return null;
+  }
+
+  const returns =
+    comparison.method === "eventually" ? polledReturns(sourceCode, comparison.actual) : null;
+
+  return { subjects: returns ?? [comparison.actual], expected: [comparison.expected] };
+}
+
+function isExpectedArgument(sourceCode: SourceCode, node: ESTree.Node) {
   const call = node.parent;
 
+  if (call?.type !== "CallExpression") {
+    return false;
+  }
+
   return (
-    call?.type === "CallExpression" &&
-    call.arguments.some((argument) => argument === node) &&
-    call.callee.type === "MemberExpression" &&
-    comparisonMatchers.has(propertyName(call.callee) ?? "")
+    (call.arguments.some((argument) => argument === node) &&
+      call.callee.type === "MemberExpression" &&
+      comparisonMatchers.has(propertyName(call.callee) ?? "")) ||
+    ubqComparisonCall(sourceCode, call)?.expected === node
   );
 }
 
@@ -96,7 +161,7 @@ function expectedRoot(sourceCode: SourceCode, argument: ESTree.Node) {
 
   return constant !== null &&
     constant.variable.references.every(
-      (reference) => !reference.isRead() || isExpectedArgument(reference.identifier),
+      (reference) => !reference.isRead() || isExpectedArgument(sourceCode, reference.identifier),
     )
     ? constant.value
     : argument;
@@ -139,6 +204,19 @@ function positiveExpectation(sourceCode: SourceCode, node: ESTree.Node) {
     : null;
 }
 
+function expectComparison(sourceCode: SourceCode, node: ESTree.CallExpression): Comparison | null {
+  const matcher = node.callee.type === "MemberExpression" ? propertyName(node.callee) : null;
+
+  const expectation =
+    node.callee.type === "MemberExpression" && matcher !== null && comparisonMatchers.has(matcher)
+      ? positiveExpectation(sourceCode, node.callee.object)
+      : null;
+
+  return expectation === null
+    ? null
+    : { subjects: expectation.arguments, expected: node.arguments };
+}
+
 export const noDerivedTestExpectation = defineRule({
   meta: {
     type: "suggestion",
@@ -157,26 +235,19 @@ export const noDerivedTestExpectation = defineRule({
 
     return {
       CallExpression(node) {
-        const matcher = node.callee.type === "MemberExpression" ? propertyName(node.callee) : null;
+        const comparison = expectComparison(sourceCode, node) ?? ubqComparison(sourceCode, node);
 
-        const expectation =
-          node.callee.type === "MemberExpression" &&
-          matcher !== null &&
-          comparisonMatchers.has(matcher)
-            ? positiveExpectation(sourceCode, node.callee.object)
-            : null;
-
-        if (expectation === null) {
+        if (comparison === null) {
           return;
         }
 
         const subjectCalls = new Set(
-          expectation.arguments
+          comparison.subjects
             .flatMap((argument) => subjectRoots(sourceCode, argument))
             .flatMap((root) => productionCalls(sourceCode, directory, root)),
         );
 
-        for (const argument of node.arguments) {
+        for (const argument of comparison.expected) {
           const name = productionCalls(
             sourceCode,
             directory,

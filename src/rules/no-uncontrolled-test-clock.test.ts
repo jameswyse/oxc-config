@@ -6,6 +6,11 @@ const performanceError = { messageId: "performance" };
 
 ruleTester.run("no-uncontrolled-test-clock", noUncontrolledTestClock, {
   valid: [
+    'import { expect, test, vi } from "vitest"; test("frozen", withSetup(() => vi.useFakeTimers(), () => expect(Date.now()).toBe(0)));',
+    'import { browser } from "ubqtest/browser"; import { test } from "ubqtest"; test("signs up", async () => { const page = await browser(); await page.fill("#email", `user-${Date.now()}@example.com`); });',
+    'import { fakeClock, test } from "ubqtest"; test("expires", () => { fakeClock({ now: 0 }); assert.equal(expiry(Date.now()), false); });',
+    'import { fakeClock, test } from "ubqtest"; import { performance } from "node:perf_hooks"; test("fast", async () => { using clock = fakeClock(); const started = performance.now(); await clock.tick(100); assert.equal(performance.now() - started, 100); });',
+    'import { fakeClock, test } from "ubqtest"; fakeClock(); test("expires", () => { assert.equal(expiry(new Date()), false); });',
     'test("expires", () => { expect(expiry(new Date("2026-10-14T00:00:00Z"))).toBe(false); });',
     'vi.useFakeTimers(); vi.setSystemTime(new Date("2026-10-14")); test("expires", () => { expect(expiry(new Date())).toBe(false); });',
     'import { mock, test } from "node:test"; mock.timers.enable({ apis: ["Date"] }); test("expires", () => { expect(expiry(new Date())).toBe(false); });',
@@ -45,6 +50,26 @@ ruleTester.run("no-uncontrolled-test-clock", noUncontrolledTestClock, {
     'import { jest, test } from "@jest/globals"; jest.useFakeTimers({ legacyFakeTimers: legacy }); test("now", () => { expect(Date.now()).toBe(0); });',
   ],
   invalid: [
+    {
+      code: 'import { cleanup, fakeClock, test } from "ubqtest"; test("loads", () => { cleanup(() => { using clock = fakeClock(); }); assert(Date.now() > 0); });',
+      errors: [error],
+    },
+    {
+      code: 'import { cleanup, fakeClock, test } from "ubqtest"; test("teardown", () => { cleanup(async () => { using clock = fakeClock(); await clock.runAll(); }); }); test("reads", () => { assert(Date.now() > 0); });',
+      errors: [error],
+    },
+    {
+      code: 'import { test } from "ubqtest"; test("expires", () => { assert.equal(expiry(Date.now()), false); });',
+      errors: [error],
+    },
+    {
+      code: 'import { fakeClock, test } from "ubqtest"; test("frozen", () => { fakeClock(); }); test("reads", live(() => assert.equal(expiry(Date.now()), false)));',
+      errors: [error],
+    },
+    {
+      code: 'import { fakeClock } from "./clock"; import { test } from "ubqtest"; fakeClock(); test("fast", () => { assert.lessThan(performance.now(), 500); });',
+      errors: [performanceError],
+    },
     {
       code: 'import { test, vi } from "vitest"; const toFake = ["Date"]; vi.useFakeTimers({ toFake }); test("fast", () => { expect(performance.now()).toBe(0); });',
       errors: [performanceError],

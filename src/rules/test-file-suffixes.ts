@@ -2,7 +2,7 @@ import { basename } from "node:path";
 
 import { defineRule } from "@oxlint/plugins";
 
-import { projectPath, testModules } from "../shared/index.ts";
+import { projectPath, testModules, ubqModule } from "../shared/index.ts";
 
 import type { ESTree } from "@oxlint/plugins";
 
@@ -87,6 +87,7 @@ function parseFileName(filename: string) {
 function isTestLibrary(module: string) {
   return (
     testModules.has(module) ||
+    module.startsWith(`${ubqModule}/`) ||
     module.startsWith("@testing-library/") ||
     module === "msw" ||
     module.startsWith("msw/")

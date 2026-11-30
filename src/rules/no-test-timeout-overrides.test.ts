@@ -14,6 +14,10 @@ function reportedIn(filename: string, code: string, count = 1) {
 
 ruleTester.run("no-test-timeout-overrides", noTestTimeoutOverrides, {
   valid: [
+    'import { test } from "ubqtest"; import { opts, run } from "./fixtures"; test("a", opts, run);',
+    'import { test } from "ubqtest"; const options = { skip: "needs a GPU" }; test("a", options, run);',
+    'import { describe, test } from "ubqtest"; test("hashes", { skip: "needs a GPU" }, testEffect(() => run()));',
+    'import { describe, test } from "ubqtest"; describe("store", () => { test("adds", () => {}); });',
     'const a = b; const b = a; a("works", { timeout: 30_000 }, () => {});',
     'import { it } from "vitest"; it("works", () => {});',
     'import { it } from "vitest"; it("works", { tags: ["db"] }, () => {});',
@@ -61,6 +65,26 @@ ruleTester.run("no-test-timeout-overrides", noTestTimeoutOverrides, {
     inFile("src/config.ts", "export default { test: { testTimeout: 20_000 } };"),
   ],
   invalid: [
+    {
+      code: 'import { test } from "vitest"; import { tags } from "./tags"; test("smoke", { timeout: 30_000, ...tags }, run);',
+      errors: [{ messageId: "override" }],
+    },
+    {
+      code: 'import { test } from "ubqtest"; const slow = { timeout: 30_000 }; test("boots", slow, run);',
+      errors: [{ messageId: "override" }],
+    },
+    {
+      code: 'import { describe, test } from "ubqtest"; test("hashes", { timeout: 30_000 }, testEffect(() => run()));',
+      errors: [{ messageId: "override" }],
+    },
+    {
+      code: 'import { describe, test } from "ubqtest"; describe("slow group", { timeout: 20_000 }, () => {});',
+      errors: [{ messageId: "override" }],
+    },
+    {
+      code: 'import * as ubq from "ubqtest"; ubq.test("hashes", { skip: false, timeout: 30_000 }, run);',
+      errors: [{ messageId: "override" }],
+    },
     {
       ...inFile(
         "vitest.config.ts",

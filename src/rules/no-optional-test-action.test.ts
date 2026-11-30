@@ -5,6 +5,8 @@ const error = { messageId: "optional" };
 
 ruleTester.run("no-optional-test-action", noOptionalTestAction, {
   valid: [
+    'import { test } from "vitest"; test(makeName(() => label?.()), () => {});',
+    'import { it } from "vitest"; it.each(cases.map((c) => c.build?.()))("builds %s", () => {});',
     'import { test } from "vitest"; test("selects", () => { screen.getByRole("button", { name: "Select" }).click(); });',
     'import { afterEach } from "vitest"; afterEach(() => { server?.close(); });',
     'import { test } from "vitest"; test("reads", () => { const label = button?.textContent; expect(label).toBe("Save"); });',
@@ -13,6 +15,10 @@ ruleTester.run("no-optional-test-action", noOptionalTestAction, {
     'import { test } from "vitest"; test("waits", async () => { await expect(page.getByRole("dialog")).toBeVisible(); });',
   ],
   invalid: [
+    {
+      code: 'import { test } from "ubqtest"; test("saves", liveEffect(async () => { await button?.click(); }));',
+      errors: [error],
+    },
     {
       code: 'import { test } from "vitest"; test("selects", () => { buttons[1]?.click(); });',
       errors: [error],

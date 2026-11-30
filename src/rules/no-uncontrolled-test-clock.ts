@@ -11,6 +11,7 @@ import {
   variableFor,
 } from "../shared/index.ts";
 import { resolveProperty, valueBranches } from "../shared/object-properties.ts";
+import { ubqBrowserModule, ubqFunction } from "../shared/ubqtest.ts";
 
 import type { ESTree, SourceCode } from "@oxlint/plugins";
 
@@ -21,6 +22,8 @@ type Clock = TimerApi | "perf_hooks";
 const timerLists = ["apis", "toFake", "doNotFake", "toNotFake"];
 
 const timerExclusionLists = new Set(["doNotFake", "toNotFake"]);
+
+const ownsClock = new Set(["test", "it", "cleanup"]);
 
 const perfHooksModules = new Set(["node:perf_hooks", "perf_hooks"]);
 
@@ -122,6 +125,10 @@ function controlledClocks(sourceCode: SourceCode, call: ESTree.CallExpression): 
       : fakedClocks(sourceCode, call.arguments[0], ["performance"]);
   }
 
+  if (ubqFunction(sourceCode, callee) === "fakeClock") {
+    return ["Date", "performance", "perf_hooks"];
+  }
+
   if (isSinonInstall(sourceCode, callee)) {
     return fakedClocks(sourceCode, call.arguments[0], ["performance", "perf_hooks"]);
   }
@@ -189,7 +196,9 @@ export const noUncontrolledTestClock = defineRule({
     const sourceCode = context.sourceCode;
 
     const drivesBrowser = sourceCode.ast.body.some(
-      (statement) => statement.type === "ImportDeclaration" && isPlaywright(statement.source.value),
+      (statement) =>
+        statement.type === "ImportDeclaration" &&
+        (isPlaywright(statement.source.value) || statement.source.value === ubqBrowserModule),
     );
 
     if (drivesBrowser) {
@@ -203,7 +212,7 @@ export const noUncontrolledTestClock = defineRule({
     function enclosingTest(node: ESTree.Node) {
       const test = testContext(sourceCode, node);
 
-      return test?.api.name === "test" || test?.api.name === "it" ? test.callback : null;
+      return test !== null && ownsClock.has(test.api.name) ? test.registration : null;
     }
 
     function controlledAt(test: ESTree.Node | null) {

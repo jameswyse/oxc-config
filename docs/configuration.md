@@ -112,6 +112,8 @@ export default createLintConfig({
 | `tests`    | Extra test globs, such as Playwright or Node tests, for the custom test rules                                                                                                                                        |
 | `electron` | Electron security rules everywhere, and an import boundary keeping `electron` and `node:*` out of the renderer (`src/renderer/**` by default, or `{ renderer: [...] }`). Needs [`root`](#enforce-project-boundaries) |
 
+[ubq](https://ubq.dev) tests need no option. The custom test rules recognise `ubqtest` imports, and the default test globs already match its `.test` files.
+
 Default exports are also accepted where a tool loads them: config files, Storybook stories and `.storybook`, `sanity.cli`, GraphQL Codegen entrypoints and declaration files.
 
 In a monorepo, run Oxlint from each package with a `tsconfig.json`, or pass an existing lint tsconfig with `--tsconfig`. Oxlint uses the nearest config file in or above the directory it runs from, so one root config can serve every package. Write its globs from the root, such as `apps/web/src/**`.

@@ -3,6 +3,14 @@ import { noEditProofAssertions } from "./no-edit-proof-assertions.ts";
 
 ruleTester.run("no-edit-proof-assertions", noEditProofAssertions, {
   valid: [
+    'import { any, assert } from "ubqtest"; import * as protocol from "./protocol"; assert.matchOnly(protocol, { parse: any.function });',
+    'import { assert } from "ubqtest"; import * as protocol from "./protocol"; assert.match(protocol, { VERSION: 3 });',
+    'import { any, assert } from "ubqtest"; const result = run(); assert.match(result, any.number);',
+    'import { any, assert } from "ubqtest"; import { parse } from "./parse"; assert.match(parse("1"), { id: 1 });',
+    'import { any, assert } from "ubqtest"; import { parse } from "./parse"; assert.notEqual(parse, other);',
+    'import { assert } from "ubqtest"; import { parse } from "./parse"; assert.equal(parse("1"), 1);',
+    'import { assert } from "ubqtest"; const result = run(); assert(result);',
+    'import { assert } from "ubqtest"; const handler = run(); assert.notEqual(typeof handler, "function");',
     'import { expect } from "vitest"; import { parse } from "./parse"; expect(parse("1")).toBe(1);',
     'import { expect } from "vitest"; import { parse } from "./parse"; expect(parse("1")).toBeDefined();',
     'import { expect } from "vitest"; import { config } from "./config"; expect(config.apiUrl).toBeDefined();',
@@ -19,6 +27,34 @@ ruleTester.run("no-edit-proof-assertions", noEditProofAssertions, {
     'import { expect } from "vitest"; const mod = import("./parse"); expect(mod).toBeDefined();',
   ],
   invalid: [
+    {
+      code: 'import { any, assert } from "ubqtest"; import { parse } from "./parse"; assert.match(parse, any.function);',
+      errors: [{ messageId: "editProof" }],
+    },
+    {
+      code: 'import { any, assert } from "ubqtest"; import { parse } from "./parse"; assert.notEqual(parse, undefined);',
+      errors: [{ messageId: "editProof" }],
+    },
+    {
+      code: 'import { any, assert } from "ubqtest"; import * as api from "./api"; assert.match(api, { parse: any.function });',
+      errors: [{ messageId: "editProof" }],
+    },
+    {
+      code: 'import { any, assert } from "ubqtest"; import { config } from "./config"; assert.matchOnly(config, any.defined);',
+      errors: [{ messageId: "editProof" }],
+    },
+    {
+      code: 'import { assert } from "ubqtest"; import { parse } from "./parse"; assert(parse);',
+      errors: [{ messageId: "editProof" }],
+    },
+    {
+      code: 'import { assert } from "ubqtest"; const handler = run(); assert.equal(typeof handler, "function");',
+      errors: [{ messageId: "editProof" }],
+    },
+    {
+      code: 'import { assert } from "ubqtest"; import * as api from "./api"; assert.deepEqual(typeof api.parse, "function", "exported");',
+      errors: [{ messageId: "editProof" }],
+    },
     {
       code: 'import { expect } from "vitest"; import { parse } from "./parse"; expect(parse).toBeDefined();',
       errors: [{ messageId: "editProof" }],

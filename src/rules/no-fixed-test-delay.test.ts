@@ -3,6 +3,9 @@ import { noFixedTestDelay } from "./no-fixed-test-delay.ts";
 
 ruleTester.run("no-fixed-test-delay", noFixedTestDelay, {
   valid: [
+    'import { Duration, Effect } from "effect"; import { test } from "ubqtest"; test("waits", liveEffect(() => Effect.gen(function* () { yield* Effect.sleep(backoff); })));',
+    'import { test } from "ubqtest"; test("waits", async () => { await retry(() => new Promise((resolve) => setTimeout(resolve, 100))); });',
+    'import { test } from "ubqtest"; const pending = wrap(() => new Promise((resolve) => setTimeout(resolve, 100)));',
     'import { it } from "@effect/vitest"; import { Effect, TestClock } from "effect"; it.effect("expires", () => Effect.gen(function* () { yield* TestClock.adjust("1 minute"); }));',
     'import { Effect } from "effect"; export const retry = Effect.gen(function* () { yield* Effect.sleep("50 millis"); });',
     'import { it } from "@effect/vitest"; import { Effect } from "effect"; it.effect("waits", () => Effect.gen(function* () { yield* Effect.sleep(backoff); }));',
@@ -83,6 +86,30 @@ ruleTester.run("no-fixed-test-delay", noFixedTestDelay, {
     'const sleep = (ms) => Bun.sleep(ms); test("x", () => Promise.all([1].map(async () => { return sleep(5); })));',
   ],
   invalid: [
+    {
+      code: 'import { setTimeout as sleep } from "node:timers/promises"; import { cleanup, test } from "ubqtest"; test("loads", () => { cleanup(() => sleep(100)); });',
+      errors: [{ messageId: "delay" }],
+    },
+    {
+      code: 'import { cleanup } from "ubqtest"; cleanup(withServer(async () => { await new Promise((resolve) => setTimeout(resolve, 100)); }));',
+      errors: [{ messageId: "delay" }],
+    },
+    {
+      code: 'import { cleanup } from "ubqtest"; cleanup(async () => { await new Promise((resolve) => setTimeout(resolve, 100)); });',
+      errors: [{ messageId: "delay" }],
+    },
+    {
+      code: 'import { test } from "ubqtest"; test("waits", async () => { await new Promise((resolve) => setTimeout(resolve, 100)); });',
+      errors: [{ messageId: "delay" }],
+    },
+    {
+      code: 'import { Duration, Effect } from "effect"; import { test } from "ubqtest"; test("stops", liveEffect(() => Effect.gen(function* () { yield* Effect.sleep(Duration.millis(1500)); })));',
+      errors: [{ messageId: "delay" }],
+    },
+    {
+      code: 'import { beforeEach } from "ubqtest"; beforeEach(withServer(async () => { await new Promise((resolve) => setTimeout(resolve, 100)); }));',
+      errors: [{ messageId: "delay" }],
+    },
     {
       code: 'const sleep = (ms) => Bun.sleep(ms); test("x", () => sleep(100));',
       errors: [{ messageId: "delay" }],
