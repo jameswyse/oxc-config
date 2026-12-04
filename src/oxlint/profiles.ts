@@ -7,6 +7,7 @@ export { modules } from "./profiles/modules.ts";
 export { mutation } from "./profiles/mutation.ts";
 export { nextjs } from "./profiles/nextjs.ts";
 export { node } from "./profiles/node.ts";
+export { oracles } from "./profiles/oracles.ts";
 export { boundaries, clock, env, random, serverActionGuards } from "./profiles/ownership.ts";
 export { react } from "./profiles/react.ts";
 export { security } from "./profiles/security.ts";

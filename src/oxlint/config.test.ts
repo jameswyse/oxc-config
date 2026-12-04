@@ -302,6 +302,35 @@ test("framework-loaded stories, Storybook and tool entrypoints may default expor
   assert.equal(result.status, 0, result.output);
 });
 
+test("the oracles profile treats oracle files as tests whose law blocks may stay", (t) => {
+  const lawBlock =
+    "/*\nThis oracle owns `roll`'s promise that every seed replays the same history.\n*/\nexport const seed = Math.random();\n";
+
+  const withoutProfile = fixture(t, { random: ["src/random.ts"] });
+  write(withoutProfile, "src/roll.oracle.ts", lawBlock);
+  const unprofiled = lint(withoutProfile, "src/roll.oracle.ts");
+  assert.match(unprofiled.output, /no-comments/);
+  assert.match(unprofiled.output, /no-ambient-random/);
+
+  const root = fixture(t, { random: ["src/random.ts"], oracles: true });
+  write(root, "src/roll.oracle.ts", lawBlock);
+  write(root, "tests/roll-oracle.test.mjs", lawBlock);
+  write(root, "scripts/roll.oracle.ts", lawBlock);
+  write(root, "src/roll.ts", lawBlock);
+  write(root, "src/roll.oracle.mts", lawBlock);
+
+  const oracleFiles = lint(
+    root,
+    "src/roll.oracle.ts",
+    "tests/roll-oracle.test.mjs",
+    "scripts/roll.oracle.ts",
+  );
+
+  assert.equal(oracleFiles.status, 0, oracleFiles.output);
+  assert.match(lint(root, "src/roll.ts").output, /no-comments/);
+  assert.match(lint(root, "src/roll.oracle.mts").output, /no-comments/);
+});
+
 test("environment reads are limited to configured owners and entrypoints", (t) => {
   const root = fixture(t, { env: ["src/config.ts"] });
   const source = "export const port = process.env.PORT;\n";

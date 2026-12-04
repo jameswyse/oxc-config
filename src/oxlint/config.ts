@@ -8,6 +8,7 @@ import { modules } from "./profiles/modules.ts";
 import { mutation } from "./profiles/mutation.ts";
 import { nextjs } from "./profiles/nextjs.ts";
 import { node } from "./profiles/node.ts";
+import { oracles } from "./profiles/oracles.ts";
 import { boundaries, clock, env, random, serverActionGuards } from "./profiles/ownership.ts";
 import { react } from "./profiles/react.ts";
 import { security } from "./profiles/security.ts";
@@ -30,6 +31,7 @@ export const createLintConfig = defineLintPreset({
     vitest,
     jest,
     effect,
+    oracles,
   },
 });
 

@@ -62,15 +62,15 @@ The definition also takes `ignorePatterns`, which are added to the default ignor
 | `tests`      | Custom test rules on the test files                                  |
 | `spacing`    | `wyse/statement-spacing`                                             |
 
-| Optional profile          | Option                                    |
-| ------------------------- | ----------------------------------------- |
-| `node`, `react`, `effect` | `true`, or globs for the files it covers  |
-| `vitest`, `jest`          | `true`, or globs that join the test files |
-| `nextjs`                  | `true`, or application root directories   |
-| `electron`                | `true`, or `{ renderer: [...] }`          |
-| `env`, `clock`, `random`  | The owner modules                         |
-| `boundaries`              | A list of import boundaries               |
-| `serverActionGuards`      | The guard function names                  |
+| Optional profile            | Option                                    |
+| --------------------------- | ----------------------------------------- |
+| `node`, `react`, `effect`   | `true`, or globs for the files it covers  |
+| `vitest`, `jest`, `oracles` | `true`, or globs that join the test files |
+| `nextjs`                    | `true`, or application root directories   |
+| `electron`                  | `true`, or `{ renderer: [...] }`          |
+| `env`, `clock`, `random`    | The owner modules                         |
+| `boundaries`                | A list of import boundaries               |
+| `serverActionGuards`        | The guard function names                  |
 
 Oxlint's correctness and suspicious categories, the base plugins, the `wyse` plugin and the default ignore patterns apply to every preset.
 
