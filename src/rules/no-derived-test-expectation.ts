@@ -12,6 +12,7 @@ import {
   unwrapExpression,
   variableFor,
 } from "../shared/index.ts";
+import { packageImportTarget } from "../shared/package-imports.ts";
 import { ubqAssertion } from "../shared/ubqtest.ts";
 
 import type { ESTree, SourceCode } from "@oxlint/plugins";
@@ -48,7 +49,19 @@ const testSupport =
 
 const projectSpecifier = /^(?:\.{1,2}\/|@\/|~\/|#)/u;
 
-function isProductionImport(sourceCode: SourceCode, directory: string, callee: ESTree.Node) {
+type TestFile = { readonly directory: string; readonly projectDirectory: string };
+
+function importedPath({ directory, projectDirectory }: TestFile, source: string) {
+  if (source.startsWith(".")) {
+    return join(projectDirectory, source).replaceAll("\\", "/");
+  }
+
+  return source.startsWith("#")
+    ? (packageImportTarget(directory, source) ?? source.slice(1))
+    : source;
+}
+
+function isProductionImport(sourceCode: SourceCode, file: TestFile, callee: ESTree.Node) {
   const definition = variableFor(sourceCode, callee)?.defs[0];
   const declaration = definition?.parent;
 
@@ -57,14 +70,13 @@ function isProductionImport(sourceCode: SourceCode, directory: string, callee: E
   }
 
   const source = declaration.source.value;
-  const path = source.startsWith(".") ? join(directory, source) : source;
 
-  return projectSpecifier.test(source) && !testSupport.test(path.replaceAll("\\", "/"));
+  return projectSpecifier.test(source) && !testSupport.test(importedPath(file, source));
 }
 
-function calledName(sourceCode: SourceCode, directory: string, callee: ESTree.Node) {
+function calledName(sourceCode: SourceCode, file: TestFile, callee: ESTree.Node) {
   if (callee.type === "Identifier") {
-    return isProductionImport(sourceCode, directory, callee) ? callee.name : null;
+    return isProductionImport(sourceCode, file, callee) ? callee.name : null;
   }
 
   const name = callee.type === "MemberExpression" ? propertyName(callee) : null;
@@ -73,7 +85,7 @@ function calledName(sourceCode: SourceCode, directory: string, callee: ESTree.No
   return namespace?.type === "Identifier" &&
     name !== null &&
     variableFor(sourceCode, namespace)?.defs[0]?.node.type === "ImportNamespaceSpecifier" &&
-    isProductionImport(sourceCode, directory, namespace)
+    isProductionImport(sourceCode, file, namespace)
     ? `${namespace.name}.${name}`
     : null;
 }
@@ -167,13 +179,12 @@ function expectedRoot(sourceCode: SourceCode, argument: ESTree.Node) {
     : argument;
 }
 
-function productionCalls(sourceCode: SourceCode, directory: string, root: ESTree.Node) {
+function productionCalls(sourceCode: SourceCode, file: TestFile, root: ESTree.Node) {
   const names: string[] = [];
   const pending = [root];
 
   for (let node = pending.pop(); node !== undefined; node = pending.pop()) {
-    const name =
-      node.type === "CallExpression" ? calledName(sourceCode, directory, node.callee) : null;
+    const name = node.type === "CallExpression" ? calledName(sourceCode, file, node.callee) : null;
 
     if (name !== null) {
       names.push(name);
@@ -231,7 +242,11 @@ export const noDerivedTestExpectation = defineRule({
   },
   create(context) {
     const sourceCode = context.sourceCode;
-    const directory = dirname(projectPath(context.cwd, context.filename));
+
+    const file = {
+      directory: dirname(context.filename),
+      projectDirectory: dirname(projectPath(context.cwd, context.filename)),
+    };
 
     return {
       CallExpression(node) {
@@ -244,15 +259,13 @@ export const noDerivedTestExpectation = defineRule({
         const subjectCalls = new Set(
           comparison.subjects
             .flatMap((argument) => subjectRoots(sourceCode, argument))
-            .flatMap((root) => productionCalls(sourceCode, directory, root)),
+            .flatMap((root) => productionCalls(sourceCode, file, root)),
         );
 
         for (const argument of comparison.expected) {
-          const name = productionCalls(
-            sourceCode,
-            directory,
-            expectedRoot(sourceCode, argument),
-          ).find((call) => !subjectCalls.has(call));
+          const name = productionCalls(sourceCode, file, expectedRoot(sourceCode, argument)).find(
+            (call) => !subjectCalls.has(call),
+          );
 
           if (name !== undefined) {
             context.report({ node: argument, messageId: "derived", data: { name } });
