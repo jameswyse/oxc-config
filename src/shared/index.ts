@@ -25,6 +25,8 @@ type Registration = {
 
 export type FunctionNode = ESTree.ArrowFunctionExpression | ESTree.Function;
 
+export type ObjectPropertyNode = Extract<ESTree.ObjectPropertyKind, { type: "Property" }>;
+
 type VisitorKeys = SourceCode["visitorKeys"];
 
 export const vitestModules: readonly string[] = ["vitest", "@effect/vitest", "vite-plus/test"];
