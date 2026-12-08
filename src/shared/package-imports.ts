@@ -1,21 +1,26 @@
 import { nearestPackageDirectory, objectFields, readPackageManifest } from "./package-manifest.ts";
 import { selectedSubpathKey, wildcardParts } from "./package-subpaths.ts";
 
-const esmImportConditions = new Set(["node", "import", "module-sync", "default"]);
+const esmImportConditions = new Set(["node", "import", "node-addons", "module-sync", "default"]);
 
-function selectedTarget(target: unknown): string | undefined {
-  if (typeof target === "string") {
+function selectedTarget(target: unknown): string | null | undefined {
+  if (typeof target === "string" || target === null) {
     return target;
   }
 
   if (Array.isArray(target)) {
-    return selectedTarget(target[0]);
+    return target.map(selectedTarget).find((selected) => typeof selected === "string");
   }
 
-  const conditions = objectFields(target);
-  const condition = [...(conditions?.keys() ?? [])].find((name) => esmImportConditions.has(name));
+  for (const [condition, value] of objectFields(target) ?? []) {
+    const selected = esmImportConditions.has(condition) ? selectedTarget(value) : undefined;
 
-  return condition === undefined ? undefined : selectedTarget(conditions?.get(condition));
+    if (selected !== undefined) {
+      return selected;
+    }
+  }
+
+  return undefined;
 }
 
 function wildcardMatch(key: string, specifier: string) {
@@ -46,7 +51,7 @@ export function packageImportTarget(directory: string, specifier: string): strin
 
   const target = selectedTarget(imports.get(key));
 
-  return target?.startsWith("./") === true
+  return typeof target === "string" && target.startsWith("./")
     ? target.split("*").join(wildcardMatch(key, specifier))
     : undefined;
 }

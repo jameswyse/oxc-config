@@ -23,6 +23,11 @@ write(
       "#seed/*": "./tests/seed/*",
       "#database": { types: "./src/database.d.ts", default: "./tests/database.ts" },
       "#client": { node: "kleber-client", default: "./testing/client.ts" },
+      "#fixtures/compute": {
+        node: { require: "./testing/compute.ts" },
+        default: "./src/compute.ts",
+      },
+      "#value": [{ browser: "./src/value.ts" }, "./testing/value.ts"],
     },
   }),
 );
@@ -105,6 +110,9 @@ ruleTester.run("no-derived-test-expectation", noDerivedTestExpectation, {
       'import { expect, test } from "vitest"; import { seededMember } from "#seed/members.ts"; test("loads", () => { expect(load(1)).toEqual(seededMember(1)); });',
     ),
     subpathTest(
+      'import { expect, test } from "vitest"; import { expectedValue } from "#value"; test("reads", () => { expect(read()).toBe(expectedValue()); });',
+    ),
+    subpathTest(
       'import { expect, test } from "vitest"; import { buildMember } from "#fixtures/members.ts"; test("loads", () => { expect(load(1)).toEqual(buildMember(1)); });',
     ),
   ],
@@ -166,6 +174,12 @@ ruleTester.run("no-derived-test-expectation", noDerivedTestExpectation, {
     {
       ...subpathTest(
         'import { expect, test } from "vitest"; import { lookupAddress } from "#client"; test("looks up", () => { expect(result).toEqual(lookupAddress(input)); });',
+      ),
+      errors: [error],
+    },
+    {
+      ...subpathTest(
+        'import { expect, test } from "vitest"; import { compute } from "#fixtures/compute"; test("computes", () => { expect(result).toBe(compute(input)); });',
       ),
       errors: [error],
     },
