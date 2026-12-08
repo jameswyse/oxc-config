@@ -17,7 +17,16 @@ overrides:
   eslint-plugin-react-you-might-not-need-an-effect>eslint:peer: "-"
 ```
 
-The override removes only that plugin's ESLint peer. No ESLint configuration is needed either way.
+The override removes only that plugin's ESLint peer. Earlier pnpm versions can't parse that selector, so use these settings instead, which pnpm 12.28 deprecates and pnpm 13 won't read:
+
+```yaml
+autoInstallPeers: false
+peerDependencyRules:
+  ignoreMissing:
+    - eslint
+```
+
+`autoInstallPeers` affects every dependency in the workspace. No ESLint configuration is needed either way.
 
 ### Use tsrs instead of oxlint-tsgolint
 
