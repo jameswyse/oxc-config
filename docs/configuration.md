@@ -17,7 +17,7 @@ overrides:
   eslint-plugin-react-you-might-not-need-an-effect>eslint:peer: "-"
 ```
 
-The override removes only that plugin's ESLint peer. Earlier pnpm versions can't parse that selector, so use these settings instead, which pnpm 12.28 deprecates and pnpm 13 won't read:
+The override removes only that plugin's ESLint peer. pnpm 11 to 12.16 can't parse that selector, so use these settings instead. pnpm 12.28 deprecates `peerDependencyRules`, and pnpm 13 won't read it:
 
 ```yaml
 autoInstallPeers: false
