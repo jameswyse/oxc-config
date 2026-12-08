@@ -1,10 +1,42 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after } from "node:test";
+
+import { write } from "../shared/config.test-utils.ts";
 import { ruleTester } from "../shared/rule-tester.ts";
 import { noDerivedTestExpectation } from "./no-derived-test-expectation.ts";
 
 const error = { messageId: "derived" };
 
+const subpathProject = mkdtempSync(join(tmpdir(), "no-derived-test-expectation-"));
+
+after(() => rmSync(subpathProject, { recursive: true, force: true }));
+
+write(
+  subpathProject,
+  "package.json",
+  JSON.stringify({
+    imports: {
+      "#src/*": "./src/*",
+      "#testing/*": "./testing/*",
+      "#seed/*": "./tests/seed/*",
+      "#database": { types: "./src/database.d.ts", default: "./tests/database.ts" },
+      "#client": { node: "kleber-client", default: "./testing/client.ts" },
+    },
+  }),
+);
+
 function test(code: string) {
   return { code, filename: "/project/src/members/activity.test.ts" };
+}
+
+function subpathTest(code: string) {
+  return {
+    code,
+    cwd: subpathProject,
+    filename: join(subpathProject, "src/kleber/client.test.ts"),
+  };
 }
 
 ruleTester.run("no-derived-test-expectation", noDerivedTestExpectation, {
@@ -63,6 +95,18 @@ ruleTester.run("no-derived-test-expectation", noDerivedTestExpectation, {
     test(
       'import { expect, test } from "vitest"; import { buildLabel } from "../test-utils.ts"; import { label } from "./user.ts"; test("labels", () => { expect(label(1)).toBe(buildLabel(1)); });',
     ),
+    subpathTest(
+      'import { assert, test } from "ubqtest"; import { testEnvironmentValue } from "#testing/globalConfig.ts"; test("reads the key", () => { assert.equal(actual, testEnvironmentValue("DMS_KLEBER_KEY")); });',
+    ),
+    subpathTest(
+      'import { expect, test } from "vitest"; import { seededMember } from "#database"; test("loads", () => { expect(load(1)).toEqual(seededMember(1)); });',
+    ),
+    subpathTest(
+      'import { expect, test } from "vitest"; import { seededMember } from "#seed/members.ts"; test("loads", () => { expect(load(1)).toEqual(seededMember(1)); });',
+    ),
+    subpathTest(
+      'import { expect, test } from "vitest"; import { buildMember } from "#fixtures/members.ts"; test("loads", () => { expect(load(1)).toEqual(buildMember(1)); });',
+    ),
   ],
   invalid: [
     {
@@ -110,6 +154,18 @@ ruleTester.run("no-derived-test-expectation", noDerivedTestExpectation, {
     {
       ...test(
         'import { expect, test } from "vitest"; import * as formatter from "./format.ts"; import { render } from "./render.ts"; test("renders", () => { expect(render(input)).toBe(formatter.format(input)); });',
+      ),
+      errors: [error],
+    },
+    {
+      ...subpathTest(
+        'import { assert, test } from "ubqtest"; import { signRequest } from "#src/kleber/signature.ts"; test("signs", () => { assert.equal(actual, signRequest(input)); });',
+      ),
+      errors: [error],
+    },
+    {
+      ...subpathTest(
+        'import { expect, test } from "vitest"; import { lookupAddress } from "#client"; test("looks up", () => { expect(result).toEqual(lookupAddress(input)); });',
       ),
       errors: [error],
     },

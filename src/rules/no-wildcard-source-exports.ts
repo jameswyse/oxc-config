@@ -4,6 +4,7 @@ import { defineRule } from "@oxlint/plugins";
 
 import { projectPath } from "../shared/index.ts";
 import { nearestPackageDirectory, readPackageManifest } from "../shared/package-manifest.ts";
+import { selectedSubpathKey, wildcardParts } from "../shared/package-subpaths.ts";
 
 const unrestrictedTarget = /^\.\/(?:(?<directory>[^/*]+)\/)?\*(?:\.\w+)*$/;
 
@@ -64,34 +65,6 @@ function subpathEntries(exports: unknown) {
   return entries.every(([key]) => key.startsWith(".")) ? entries : [];
 }
 
-function wildcardParts(pattern: string) {
-  const star = pattern.indexOf("*");
-
-  return star === -1 || star !== pattern.lastIndexOf("*")
-    ? undefined
-    : { prefix: pattern.slice(0, star), suffix: pattern.slice(star + 1) };
-}
-
-function selectedKey(keys: readonly string[], subpath: string) {
-  if (keys.includes(subpath)) {
-    return subpath;
-  }
-
-  return keys
-    .filter((key) => {
-      const parts = wildcardParts(key);
-
-      return (
-        parts !== undefined &&
-        subpath.length >= key.length &&
-        subpath.startsWith(parts.prefix) &&
-        subpath.endsWith(parts.suffix)
-      );
-    })
-    .toSorted((left, right) => right.indexOf("*") - left.indexOf("*") || right.length - left.length)
-    .at(0);
-}
-
 function unrestrictedMatch(target: string, path: string) {
   const unrestricted = unrestrictedTarget.exec(target);
   const parts = wildcardParts(target.slice(2));
@@ -124,7 +97,7 @@ function exposure(exports: unknown, path: string) {
       return (
         key !== undefined &&
         match !== undefined &&
-        selectedKey(keys, `${key.prefix}${match}${key.suffix}`) === subpath
+        selectedSubpathKey(keys, `${key.prefix}${match}${key.suffix}`) === subpath
       );
     });
 }

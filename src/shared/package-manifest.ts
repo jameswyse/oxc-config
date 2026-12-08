@@ -29,12 +29,14 @@ function parsedManifest(path: string) {
   }
 }
 
-function manifestFields(path: string) {
-  const manifest = parsedManifest(path);
-
-  return typeof manifest === "object" && manifest !== null && !Array.isArray(manifest)
-    ? new Map(Object.entries(manifest))
+export function objectFields(value: unknown): ManifestFields {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? new Map(Object.entries(value))
     : undefined;
+}
+
+function manifestFields(path: string) {
+  return objectFields(parsedManifest(path));
 }
 
 export function readPackageManifest(directory: string): ManifestFields {
