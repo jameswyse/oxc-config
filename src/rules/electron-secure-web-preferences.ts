@@ -4,6 +4,8 @@ import { variableFor } from "../shared/index.ts";
 
 import type { ESTree, SourceCode } from "@oxlint/plugins";
 
+import type { ObjectPropertyNode } from "../shared/index.ts";
+
 type Preference = readonly [name: string, expected: boolean | string];
 
 const hardenedPreferences: readonly Preference[] = [
@@ -36,7 +38,7 @@ function unwrap(node: ESTree.Node | null | undefined) {
   return node;
 }
 
-function keyName(property: ESTree.ObjectProperty) {
+function keyName(property: ObjectPropertyNode) {
   if (!property.computed && property.key.type === "Identifier") {
     return property.key.name;
   }
@@ -45,7 +47,7 @@ function keyName(property: ESTree.ObjectProperty) {
 }
 
 function setting(object: ESTree.ObjectExpression, name: string) {
-  let property: ESTree.ObjectProperty | null = null;
+  let property: ObjectPropertyNode | null = null;
   let known = true;
 
   for (const candidate of object.properties) {
@@ -62,7 +64,7 @@ function setting(object: ESTree.ObjectExpression, name: string) {
   return { property, known };
 }
 
-function hasValue(property: ESTree.ObjectProperty | null, expected: boolean | string) {
+function hasValue(property: ObjectPropertyNode | null, expected: boolean | string) {
   const value = unwrap(property?.value);
 
   return value?.type === "Literal" && value.value === expected;

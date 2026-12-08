@@ -10,16 +10,14 @@ pnpm add -D @jameswyse/oxc-config oxlint oxfmt oxlint-tsgolint
 
 Requires Node.js 22.23 or later. Supports Oxlint 1.86 or later, Oxfmt 0.71 or later and oxlint-tsgolint 7.0.2003 or later, within their current major versions.
 
-The React profile uses `eslint-plugin-react-you-might-not-need-an-effect`, which declares an ESLint peer even though it runs under Oxlint. To skip installing ESLint with pnpm, add this to the project's `pnpm-workspace.yaml` before installing:
+The React profile uses `eslint-plugin-react-you-might-not-need-an-effect`, which declares an ESLint peer even though it runs under Oxlint. To skip installing ESLint with pnpm 12.17 or later, add this override to the project's `pnpm-workspace.yaml` before installing:
 
 ```yaml
-autoInstallPeers: false
-peerDependencyRules:
-  ignoreMissing:
-    - eslint
+overrides:
+  eslint-plugin-react-you-might-not-need-an-effect>eslint:peer: "-"
 ```
 
-`autoInstallPeers` affects every dependency in the workspace. No ESLint configuration is needed either way.
+The override removes only that plugin's ESLint peer. No ESLint configuration is needed either way.
 
 ### Use tsrs instead of oxlint-tsgolint
 

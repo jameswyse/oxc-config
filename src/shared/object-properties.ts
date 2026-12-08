@@ -11,6 +11,8 @@ import {
 
 import type { ESTree, SourceCode, Variable } from "@oxlint/plugins";
 
+import type { ObjectPropertyNode } from "./index.ts";
+
 export type ResolvedProperty =
   | { readonly kind: "known"; readonly value: ESTree.Node }
   | { readonly kind: "undefined" }
@@ -176,11 +178,11 @@ export function valueBranches(sourceCode: SourceCode, node: ESTree.Node): ESTree
   return branches(sourceCode, node, new Set());
 }
 
-function keyName(sourceCode: SourceCode, property: ESTree.ObjectProperty) {
+function keyName(sourceCode: SourceCode, property: ObjectPropertyNode) {
   return property.computed ? constantString(sourceCode, property.key) : propertyName(property);
 }
 
-function propertyLookup(sourceCode: SourceCode, property: ESTree.ObjectProperty) {
+function propertyLookup(sourceCode: SourceCode, property: ObjectPropertyNode) {
   if (property.kind !== "init") {
     return unknown;
   }

@@ -14,7 +14,7 @@ import { isEmittedClassMember, locallyExportedNames } from "../shared/module-exp
 
 import type { ESTree, SourceCode, Variable } from "@oxlint/plugins";
 
-import type { FunctionNode } from "../shared/index.ts";
+import type { FunctionNode, ObjectPropertyNode } from "../shared/index.ts";
 
 type ClassMember = ESTree.MethodDefinition | ESTree.PropertyDefinition | ESTree.AccessorProperty;
 
@@ -213,7 +213,7 @@ function isCalledMember(identifier: ESTree.Node, name: string) {
 function callsThroughObjectBinding(
   sourceCode: SourceCode,
   fn: FunctionNode,
-  property: ESTree.ObjectProperty,
+  property: ObjectPropertyNode,
   name: string,
 ) {
   const object = outermostExpression(property.parent);
