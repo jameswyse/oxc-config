@@ -1,5 +1,7 @@
 autoInstallPeers: false
 minimumReleaseAge: 1440
+minimumReleaseAgeExclude:
+  - eslint-plugin-react-you-might-not-need-an-effect@1.4.1
 minimumReleaseAgeExcludePrune: true
 overrides:
   eslint-plugin-react-you-might-not-need-an-effect>eslint:peer: "-"

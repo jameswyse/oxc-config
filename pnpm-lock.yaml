@@ -198,8 +198,8 @@ importers:
         specifier: '>=1.86.0 <2'
         version: 1.99.0
       eslint-plugin-react-you-might-not-need-an-effect:
-        specifier: 1.1.0
-        version: 1.1.0
+        specifier: 1.4.1
+        version: 1.4.1
     devDependencies:
       '@changesets/cli':
         specifier: 3.2.0
@@ -740,8 +740,8 @@ packages:
     resolution: {integrity: sha512-AnfC1ATldl49/cvZdLPDjBfrRNwbDO05aibiOtzQu3qtlbJtomNLhF30HEtn/7iBz50dlMECqATo3fG0LrdEgw==}
     engines: {node: '>=14'}
 
-  eslint-plugin-react-you-might-not-need-an-effect@1.1.0:
-    resolution: {integrity: sha512-cufMxMG0clISeHDMbJpOVmUSk2Hc1wQyFTW5mHO/POvAJNN3gfSSinPjxHN66iqGpsmGzon7y4HsEvcXRkHD0w==}
+  eslint-plugin-react-you-might-not-need-an-effect@1.4.1:
+    resolution: {integrity: sha512-7IkVRjKk+B/je0h2dirOynhiga2bIpvegdOzjY585QQBRdYeV9zb3rwgAo5Se0J9BUphc/xLQgQWJoSTLylXlw==}
     engines: {node: '>=14.0.0'}
 
   fast-string-truncated-width@3.0.3:
@@ -1339,7 +1339,7 @@ snapshots:
 
   empathic@2.1.0: {}
 
-  eslint-plugin-react-you-might-not-need-an-effect@1.1.0: {}
+  eslint-plugin-react-you-might-not-need-an-effect@1.4.1: {}
 
   fast-string-truncated-width@3.0.3: {}
 
