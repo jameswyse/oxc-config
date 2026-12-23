@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -20,7 +20,7 @@ export function write(root: string, path: string, contents: string): void {
 }
 
 export function temporaryProject(t: TestContext): string {
-  const root = mkdtempSync(join(tmpdir(), "oxc-config-"));
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "oxc-config-")));
   t.after(() => rmSync(root, { recursive: true, force: true }));
 
   return root;
